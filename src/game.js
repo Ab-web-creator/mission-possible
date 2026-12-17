@@ -2551,8 +2551,13 @@ function toggleFull(){
 }
 $('btnFull').onclick=toggleFull;
 addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT'&&e.code==='KeyF'&&!e.repeat)toggleFull()});
-// Browsers only let a script close a tab it opened itself, so if close() is ignored, leave the game for a blank page instead.
-function quitGame(){pause();window.close();setTimeout(()=>{if(!window.closed)location.replace('about:blank')},150)}
+// Browsers only let a page close its tab when the game was the first page opened in it (or a script opened it).
+// Otherwise close() is ignored, so go back to the page the player came from (or a blank page if there is none).
+// Leave full screen first: closing or leaving from full screen is unreliable.
+function quitGame(){pause();
+  const go=()=>{window.close();setTimeout(()=>{if(window.closed)return;if(history.length>1)history.back();else location.replace('about:blank')},150)};
+  if(isFull()){try{const r=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(r&&r.then){r.then(go,go);return}}catch(e){}setTimeout(go,100);return}
+  go()}
 addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT'&&e.code==='KeyQ'&&!e.repeat){e.preventDefault();quitGame()}});
 const onFs=()=>{$('btnFull').textContent=isFull()?'Exit full screen':'Full screen';resize()};
 document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);
