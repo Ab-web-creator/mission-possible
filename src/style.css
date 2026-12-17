@@ -23,8 +23,8 @@ body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(
 .intro{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(680px,88%);display:flex;gap:26px;align-items:center;background:rgba(18,13,26,.97);border:2px solid var(--c,#ffb347);border-radius:10px;padding:28px 32px 26px 24px;box-shadow:0 20px 60px rgba(0,0,0,.6);transition:opacity .3s,transform .3s;cursor:pointer;z-index:5}
 .intro.monster{cursor:default;max-height:96%;overflow:auto;align-items:safe center}
 .intro.monster .sec{padding-right:36px}
-#introClose{position:absolute;top:8px;right:8px;width:40px;height:40px;padding:0;border:1px solid var(--c);border-radius:6px;color:var(--c);background:var(--bg);font:28px/1 sans-serif;cursor:pointer}
-#introClose:hover{background:var(--c);color:var(--bg)}
+#introClose{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;color:var(--c);background:transparent;cursor:pointer}
+#introClose:hover{color:white}
 .intro.out{opacity:0;transform:translate(-50%,-46%)}
 #stage::after{content:'';position:absolute;inset:0;background:rgba(8,5,12,.55);opacity:0;pointer-events:none;transition:opacity .3s;z-index:4}
 #stage.dim::after{opacity:1}
