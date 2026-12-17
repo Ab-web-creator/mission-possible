@@ -416,7 +416,13 @@ function checkIntros(){
   saveTipDue=level===1&&!seen&&canSave();
   const types=[...new Set(enemies.map(e=>e.type))];
   const I=INTRO[level],it=I?(I.type==='lion'?'giant':I.type):null;
-  const t=it&&types.includes(it)?it:LORE_ORDER.find(x=>types.includes(x)&&!met.has(x));if(!t){if(saveTipDue)showSaveTip();return}
+  const t=it&&types.includes(it)?it:LORE_ORDER.find(x=>types.includes(x)&&!met.has(x));if(!t){
+    if(saveTipDue)showSaveTip();
+    else if(level===2)showIntroCard('#ffd36b','Good to know','Trumpet of Jericho',
+      'Collect every coin before the long horn blast ends. Then each monster the wave hits turns into a letter!',
+      '','Pick up the letters to spell GRACE and earn an extra life.','');
+    return
+  }
   met.add(t);try{localStorage.setItem('mp-met',JSON.stringify([...met]))}catch(e){}
   showIntroCard(loreCol(t),LORE[t].kind||(t==='giant'?'Boss':'New demon'),loreName(t),LORE[t].desc,LORE[t].wis,LORE[t].tip,portrait(t));
 }
@@ -799,7 +805,7 @@ function arrive(){
   tryTunnel();
   pickUp(p.x,p.y);
 }
-// Trumpet of Jericho: rare (at most one per level, from level 3, never on boss levels). Picking it up sends a
+// Trumpet of Jericho: guaranteed on level 1, rare from level 3, never on boss levels. Picking it up sends a
 // golden wave across the board that defeats every demon it reaches, except the bosses.
 const TRUMPET_FROM=3,TRUMPET_CHANCE=0.35,BOSS_TYPES=new Set(['giant','lion','idol']);let trumpetWave=null;
 // First the horn sounds one long blast (HORN_TIME); only when it ends does the wave set off and the walls fall.
@@ -847,10 +853,13 @@ function updateTrumpet(dt){
       particles.push({x:f.x+0.35+Math.random()*0.3,y:f.y+0.1,vx:(Math.random()-.5)*0.5,vy:-(1.4+Math.random()),life:0.5,max:0.5,c:'#ffb347',r:0.05,g:-0.5})}}
   jFires=jFires.filter(f=>f.t>0);
   const w=trumpetWave;if(!w)return;
-  if(w.wait>0){w.wait-=dt;if(w.wait>0)return;shake=Math.max(shake,0.6);collapse()}// the horn has ended: down they come
+  if(w.wait>0){w.wait-=dt;if(w.wait>0)return;
+    // Decide once for the whole wave, even if Clouds of Hope starts or ends mid-sweep.
+    w.dropLetters=extraUsed&&coins.size===0;
+    shake=Math.max(shake,0.6);collapse()}// the horn has ended: down they come
   w.r+=10*dt;
   for(const e of enemies){if(BOSS_TYPES.has(e.type)||e.dead||e.dying>0)continue;const [ex,ey]=rpos(e);
-    if(Math.hypot(ex-w.x,ey-w.y)<=w.r){e.hp=1;e.inv=0;damageEnemy(e)}}
+    if(Math.hypot(ex-w.x,ey-w.y)<=w.r){e.hp=1;e.inv=0;damageEnemy(e,w.dropLetters)}}
   let fell=0;
   for(let y=1;y<ROWS-1;y++)for(let x=1;x<COLS-1;x++){const c=grid[y][x];if(c!==CRATE&&c!==WALL)continue;
     if(Math.hypot(x-w.x,y-w.y)>w.r)continue;fell++;
@@ -884,7 +893,7 @@ function drawTrumpetWave(){const w=trumpetWave;if(!w||w.wait>0)return;const cx=(
 function pickUp(x,y){
   const p=player,k=key(x,y),it=items[k];
   if(coins.has(k)){coins.delete(k);coinFx.push({x,y,t:0});score+=20;tone(1320,0.06,'square',0.04);tone(1760,0.08,'square',0.04,0,0.05);
-    if(!coins.size&&!extraUsed)startExtra();hud()}
+    if(!coins.size&&!extraUsed&&!enemies.some(e=>!e.dead&&!e.dying&&e.coins>0))startExtra();hud()}
   if(it&&it.type==='letter'){delete items[k];score+=100;sfx.pick();gainLetter(it.letter,x,y)}
   else if(it){delete items[k];score+=50;sfx.pick();floatText(x,y,ITEMS[it.type].label,ITEMS[it.type].col);
     if(it.type==='bomb')p.bombs=Math.min(MAX_BOMBS,p.bombs+1);
@@ -1033,10 +1042,10 @@ function greedBites(dt){
     player.hp=Math.max(0,player.hp-1);shake=Math.max(shake,0.1);floatText(rx,ry-0.3,'Chomp!','#ffd36b');hud();
     if(player.hp<=0){killPlayer();return}}
 }
-function damageEnemy(e){
+function damageEnemy(e,dropLetter=extraT>0){
   e.hp--;e.inv=0.7;
   if(e.hp<=0){e.dying=DIE_TIME;e.moving=false;e.windup=0;e.burst=0;const T=ETYPES[e.type];sfx.kill();const [rx,ry]=rpos(e);
-    if(extraT>0){score+=300;burst(rx,ry,'#e6dcff',18,3,0.1);let [lx,ly]=occ(e);if(items[key(lx,ly)]){const sp=nearFree(lx,ly,1)[0];if(sp)[lx,ly]=sp}// never cover a letter already there
+    if(dropLetter){score+=300;burst(rx,ry,'#e6dcff',18,3,0.1);let [lx,ly]=occ(e);if(items[key(lx,ly)]){const sp=nearFree(lx,ly,1)[0];if(sp)[lx,ly]=sp}// never cover a letter already there
       if(!items[key(lx,ly)])items[key(lx,ly)]={type:'letter',letter:nextDropLetter(),born:time,life:20};tone(880,0.1,'triangle',0.05)}
     else{score+=T.pts;burst(rx,ry,T.col,16,3.5,0.1);floatText(rx,ry,'+'+T.pts);onDeath(e)}}
   else sfx.hurt();
@@ -1363,14 +1372,8 @@ function checkHits(){
     if(hit){e.hp--;e.inv=0.7;sfx.hurt();shake=Math.max(shake,0.15);
       if(e.hp<=0){e.dead=true;score+=ETYPES.giant.pts;sfx.kill();for(let i=0;i<4;i++)burst(e.x+(i%2-.5),e.y+(i>>1)-.5,i%2?'#ff7a1c':'#ffd36b',22,4.5,0.12);floatText(e.x,e.y,'+'+ETYPES.giant.pts);shake=0.5}}}
   for(const e of enemies){if(e.type==='giant'||e.dying>0)continue;const [cx,cy]=occ(e);
-    const big=(e.type==='skitter'||e.type==='lion')&&e.moving;
-    let burning=flameT[cy][cx]>0||(big&&(flameT[e.y][e.x]>0||flameT[e.ty][e.tx]>0));
-    if(!burning&&(e.type==='doubt'||e.type==='skitter')){const [rx,ry]=rpos(e),h=0.62;
-      for(let y=Math.round(ry-h);y<=Math.round(ry+h)&&!burning;y++)for(let x=Math.round(rx-h);x<=Math.round(rx+h);x++)
-        if(inB(x,y)&&flameT[y][x]>0&&Math.abs(x-rx)<0.5+h&&Math.abs(y-ry)<0.5+h){
-          const ox=Math.abs(x-rx)>=0.5,oy=Math.abs(y-ry)>=0.5,k=flameK[y][x];
-          const vert=k==='v'||k==='eU'||k==='eD',horz=k==='h'||k==='eL'||k==='eR';
-          if((!ox&&!oy)||(ox&&!oy&&vert)||(oy&&!ox&&horz)){burning=true;break}}}
+    // A broken brick can burn beside an enemy. Only the lion spans both tiles while moving.
+    const burning=flameT[cy][cx]>0||(e.type==='lion'&&e.moving&&(flameT[e.y][e.x]>0||flameT[e.ty][e.tx]>0));
     if(burning&&e.inv<=0&&!(e.type==='lies'&&e.vanish>0.25))damageEnemy(e)}
   const before=enemies.length;enemies=enemies.filter(e=>!e.dead);
   if(before!==enemies.length){hud();if(!enemies.length&&!openedSfx){openedSfx=true;sfx.open()}}
