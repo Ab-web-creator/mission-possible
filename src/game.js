@@ -394,19 +394,25 @@ function portrait(t){
   }finally{ctx=oc;S=oS;extraT=oX}
   return portraitCache[t]=c.toDataURL();
 }
-let introOpen=false,introAt=0,saveTipDue=false;const INTRO_MIN=1500;
+let introOpen=false,monsterIntro=false,introAt=0,saveTipDue=false;const INTRO_MIN=1500;
 function canSave(){try{localStorage.setItem('mp-test','1');localStorage.removeItem('mp-test');return true}catch(e){return false}}
-function showIntroCard(col,kind,name,desc,wis,tip,img){
+function showIntroCard(col,kind,name,desc,wis,tip,img,isMonster=false){
   const el=$('intro');el.style.setProperty('--c',col);
+  monsterIntro=isMonster;
+  el.classList.toggle('monster',isMonster);
+  $('introClose').hidden=!isMonster;
+  $('introHint').hidden=isMonster;
+  document.querySelector('.side').inert=isMonster;
+  held.length=0;bombHeld=false;pendingBomb=false;
   const im=$('introImg');im.hidden=!img;if(img)im.src=img;$('introKind').textContent=kind;
   $('introName').textContent=name;$('introDesc').textContent=desc;const w=$('introWis');w.textContent=wis?'“'+wis+'”':'';w.hidden=!wis;const tp=$('introTip');tp.textContent=tip?'Tip: '+tip:'';tp.hidden=!tip;
-  el.hidden=false;el.classList.remove('out');const hn=$('introHint');hn.style.animation='none';void hn.offsetWidth;hn.style.animation='';introOpen=true;stage.classList.add('dim');introAt=performance.now();held.length=0;
+  el.hidden=false;el.classList.remove('out');const hn=$('introHint');hn.style.animation='none';void hn.offsetWidth;hn.style.animation='';introOpen=true;stage.classList.add('dim');introAt=performance.now();
 }
 function showSaveTip(){
   saveTipDue=false;try{localStorage.setItem('mp-savetip','1')}catch(e){}
   showIntroCard('#6ee08a','Good to know','You can save your game','Press Save level any time while playing. Your saves appear under Saved levels on the right and on the start screen, so you can come back to them later.','','Saves stay in this browser on this device. Clearing browsing data or playing in a private window removes them.','');
 }
-function closeIntro(){if(!introOpen)return;if(saveTipDue&&state==='play'){showSaveTip();return}introOpen=false;banner=0;stage.classList.remove('dim');held.length=0;bombHeld=false;last=0;
+function closeIntro(){if(!introOpen)return;if(saveTipDue&&state==='play'){showSaveTip();return}introOpen=false;monsterIntro=false;document.querySelector('.side').inert=false;banner=0;stage.classList.remove('dim');held.length=0;bombHeld=false;last=0;
   const el=$('intro');el.classList.add('out');setTimeout(()=>{if(!introOpen)el.hidden=true},300)}
 function loreName(t){return LORE[t].name||ETYPES[t].name}
 function loreCol(t){return LORE[t].col||ETYPES[t].col}
@@ -424,7 +430,7 @@ function checkIntros(){
     return
   }
   met.add(t);try{localStorage.setItem('mp-met',JSON.stringify([...met]))}catch(e){}
-  showIntroCard(loreCol(t),LORE[t].kind||(t==='giant'?'Boss':'New demon'),loreName(t),LORE[t].desc,LORE[t].wis,LORE[t].tip,portrait(t));
+  showIntroCard(loreCol(t),LORE[t].kind||(t==='giant'?'Boss':'New demon'),loreName(t),LORE[t].desc,LORE[t].wis,LORE[t].tip,portrait(t),true);
 }
 function tickIntro(dt){if(introOpen&&state!=='play'&&state!=='pause')closeIntro()}
 function openGuide(all){
@@ -2493,7 +2499,7 @@ function titleCard(){
     </div>`,true);
   wireSave();
 }
-function pause(){if(state!=='play')return;state='pause';held.length=0;
+function pause(){if(monsterIntro||state!=='play')return;state='pause';held.length=0;
   showOverlay(`<h2>Paused</h2><p>Level ${level} · ${score} points</p><button class="go" id="goBtn" type="button">Resume</button><p class="muted">Click anywhere or press P to resume</p>`);$('card').classList.add('pausecard')}
 $('overlay').addEventListener('click',()=>{if(state==='pause'&&$('card').classList.contains('pausecard'))primary()});
 function primary(){
@@ -2504,6 +2510,17 @@ function primary(){
 }
 
 /* ---------- input ---------- */
+// Ignore keys held across dismissal until the player presses them again.
+const blockedKeys=new Set();
+function blockMonsterKeys(e){
+  const blocked=monsterIntro||(e.repeat&&blockedKeys.has(e.code));
+  if(e.type==='keyup')blockedKeys.delete(e.code);
+  else if(monsterIntro)blockedKeys.add(e.code);
+  if(blocked){e.preventDefault();e.stopImmediatePropagation()}
+}
+addEventListener('keydown',blockMonsterKeys,true);
+addEventListener('keyup',blockMonsterKeys,true);
+$('introClose').onclick=()=>{if(monsterIntro){audio();closeIntro()}};
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
@@ -2564,7 +2581,7 @@ document.addEventListener('fullscreenchange',onFs);document.addEventListener('we
 
 // The key that closes a pop-up does nothing else until it is let go, so holding Space never drops a lamp.
 let swallowKey=null;
-const introDismiss=e=>{if(!introOpen||state!=='play')return;if(performance.now()-introAt<INTRO_MIN){e.preventDefault();e.stopPropagation();return}
+const introDismiss=e=>{if(monsterIntro||!introOpen||state!=='play')return;if(performance.now()-introAt<INTRO_MIN){e.preventDefault();e.stopPropagation();return}
   e.preventDefault();e.stopPropagation();if(e.code)swallowKey=e.code;audio();closeIntro()};
 addEventListener('keydown',e=>{if((e.repeat&&introOpen)||(swallowKey&&e.code===swallowKey)){e.preventDefault();e.stopPropagation();return}introDismiss(e)},true);
 addEventListener('keyup',e=>{if(e.code===swallowKey)swallowKey=null},true);

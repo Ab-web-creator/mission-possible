@@ -14,7 +14,9 @@
   <div id="stage">
     <canvas id="game" aria-label="Mission Possible playfield"></canvas>
     <div id="overlay"><div class="card" id="card"></div></div>
-    <div id="intro" class="intro" hidden><img id="introImg" alt=""><div class="introtx"><span class="sec" id="introKind">New demon</span><b id="introName"></b><span id="introDesc"></span><i id="introWis"></i><span class="introtip" id="introTip"></span><span class="introhint" id="introHint">Press any key or click to continue</span></div></div>
+    <div id="intro" class="intro" hidden>
+      <button id="introClose" type="button" aria-label="Close monster introduction" hidden>×</button>
+      <img id="introImg" alt=""><div class="introtx"><span class="sec" id="introKind">New demon</span><b id="introName"></b><span id="introDesc"></span><i id="introWis"></i><span class="introtip" id="introTip"></span><span class="introhint" id="introHint">Press any key or click to continue</span></div></div>
   </div>
   <aside class="side">
     <div class="brandrow"><div class="brand"><span class="w">Mission</span><span class="w"><span class="im">Im</span>possible</span></div><div class="lvlwrap"><div class="powers"><span class="pw" id="pwSpeed" title="Shoes of Peace" hidden><canvas width="128" height="128"></canvas></span><span class="pw" id="pwShield" title="Shield of Faith" hidden><canvas width="128" height="128"></canvas></span></div><b class="lvlbig" id="hLevel" title="Level">1</b></div><button class="pname" id="pName" type="button" title="Change your name"></button></div>
