@@ -1050,7 +1050,10 @@ function greedBites(dt){
 }
 function damageEnemy(e,dropLetter=extraT>0){
   e.hp--;e.inv=0.7;
-  if(e.hp<=0){e.dying=DIE_TIME;e.moving=false;e.windup=0;e.burst=0;const T=ETYPES[e.type];sfx.kill();const [rx,ry]=rpos(e);
+  if(e.hp<=0){
+    // Keep the death animation and drops on the tile where the hit landed.
+    [e.x,e.y]=occ(e);
+    e.dying=DIE_TIME;e.moving=false;e.windup=0;e.burst=0;const T=ETYPES[e.type];sfx.kill();const [rx,ry]=rpos(e);
     if(dropLetter){score+=300;burst(rx,ry,'#e6dcff',18,3,0.1);let [lx,ly]=occ(e);if(items[key(lx,ly)]){const sp=nearFree(lx,ly,1)[0];if(sp)[lx,ly]=sp}// never cover a letter already there
       if(!items[key(lx,ly)])items[key(lx,ly)]={type:'letter',letter:nextDropLetter(),born:time,life:20};tone(880,0.1,'triangle',0.05)}
     else{score+=T.pts;burst(rx,ry,T.col,16,3.5,0.1);floatText(rx,ry,'+'+T.pts);onDeath(e)}}
@@ -1374,13 +1377,11 @@ function updateEnemies(dt){
 function checkHits(){
   for(const e of enemies){if(e.type!=='giant'||e.inv>0)continue;let hit=false;
     for(let y=Math.floor(e.y-0.6);y<=Math.ceil(e.y+0.6);y++)for(let x=Math.floor(e.x-0.6);x<=Math.ceil(e.x+0.6);x++)
-      if(inB(x,y)&&flameT[y][x]>0&&Math.abs(x-e.x)<=1.05&&Math.abs(y-e.y)<=1.05)hit=true;
+      if(inB(x,y)&&hot(x,y)&&Math.abs(x-e.x)<=1.05&&Math.abs(y-e.y)<=1.05)hit=true;
     if(hit){e.hp--;e.inv=0.7;sfx.hurt();shake=Math.max(shake,0.15);
       if(e.hp<=0){e.dead=true;score+=ETYPES.giant.pts;sfx.kill();for(let i=0;i<4;i++)burst(e.x+(i%2-.5),e.y+(i>>1)-.5,i%2?'#ff7a1c':'#ffd36b',22,4.5,0.12);floatText(e.x,e.y,'+'+ETYPES.giant.pts);shake=0.5}}}
   for(const e of enemies){if(e.type==='giant'||e.dying>0)continue;const [cx,cy]=occ(e);
-    // A broken brick can burn beside an enemy. Only the lion spans both tiles while moving.
-    const burning=flameT[cy][cx]>0||(e.type==='lion'&&e.moving&&(flameT[e.y][e.x]>0||flameT[e.ty][e.tx]>0));
-    if(burning&&e.inv<=0&&!(e.type==='lies'&&e.vanish>0.25))damageEnemy(e)}
+    if(hot(cx,cy)&&e.inv<=0&&!(e.type==='lies'&&e.vanish>0.25))damageEnemy(e)}
   const before=enemies.length;enemies=enemies.filter(e=>!e.dead);
   if(before!==enemies.length){hud();if(!enemies.length&&!openedSfx){openedSfx=true;sfx.open()}}
   if(player.alive){
